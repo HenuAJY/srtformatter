@@ -640,6 +640,10 @@
       renderPreview(lines);
     });
 
+    charLimitInput.addEventListener('input', updateCharLimit);
+    clearBtn.addEventListener('click', clearAll);
+    copyBtn.addEventListener('click', copyResult);
+
     window.addEventListener('beforeunload', saveConfig);
 
     loadConfig();
