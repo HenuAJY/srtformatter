@@ -236,6 +236,16 @@
       transform: scale(0.98);
     }
 
+    .upload-btn {
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .upload-btn input {
+      display: none;
+    }
+
     .toast {
       position: fixed;
       bottom: 30px;
@@ -254,6 +264,56 @@
     .toast.show {
       transform: translateX(-50%) translateY(0);
       opacity: 1;
+    }
+
+    .drop-zone {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(102, 126, 234, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 10;
+      border-radius: 12px;
+    }
+
+    .drop-zone.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drop-zone-icon {
+      font-size: 4rem;
+      margin-bottom: 16px;
+    }
+
+    .drop-zone-text {
+      color: white;
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .drop-zone-hint {
+      color: rgba(255,255,255,0.8);
+      font-size: 0.9rem;
+      margin-top: 8px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+    }
+
+    .input-wrapper textarea {
+      flex: 1;
     }
   </style>
 </head>
@@ -277,7 +337,14 @@
       <div class="panel-header">
         <span class="panel-title">原始文本</span>
       </div>
-      <textarea id="inputText" placeholder="请在此输入需要格式化的文本..."></textarea>
+      <div class="input-wrapper">
+        <textarea id="inputText" placeholder="请在此输入需要格式化的文本，或直接拖拽SRT文件到此处..."></textarea>
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-zone-icon">📁</div>
+          <div class="drop-zone-text">释放文件以上传</div>
+          <div class="drop-zone-hint">支持 .srt 字幕文件</div>
+        </div>
+      </div>
       <div class="action-bar">
         <button class="btn btn-secondary" id="clearBtn">清空</button>
         <button class="btn btn-success" id="copyBtn">复制结果</button>
@@ -306,6 +373,8 @@
     const clearBtn = document.getElementById('clearBtn');
     const copyBtn = document.getElementById('copyBtn');
     const toast = document.getElementById('toast');
+    const dropZone = document.getElementById('dropZone');
+    const inputWrapper = document.querySelector('.input-wrapper');
 
     let state = {
       charLimit: 11
@@ -313,6 +382,49 @@
 
     // 只保留汉字、英文字母和数字
     const KEEP_PATTERN = /[^\u4e00-\u9fff a-zA-Z0-9]/g;
+
+    // 解析SRT文件，提取字幕文本
+    function parseSRT(content) {
+      // 移除BOM标记
+      content = content.replace(/^\uFEFF/, '');
+      
+      // 匹配字幕块：序号 + 时间码 + 文本
+      // SRT格式: 1\r\n00:00:01,000 --> 00:00:04,000\r\n文本1\r\n\r\n
+      const subtitleBlock = /\d+\s*\r?\n\s*(\d{2}:\d{2}:\d{2}[,\.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,\.]\d{3})\s*\r?\n([\s\S]*?)(?=\r?\n\r?\n|\r?\n*$)/gi;
+      
+      const texts = [];
+      let match;
+      
+      while ((match = subtitleBlock.exec(content)) !== null) {
+        const subtitleText = match[3].trim();
+        if (subtitleText) {
+          // 移除HTML标签
+          const cleanText = subtitleText.replace(/<[^>]+>/g, '').trim();
+          if (cleanText) {
+            texts.push(cleanText);
+          }
+        }
+      }
+      
+      // 如果上面的正则没匹配到，尝试更简单的方式提取所有文本行
+      if (texts.length === 0) {
+        const lines = content.split(/\r?\n/);
+        for (const line of lines) {
+          const trimmed = line.trim();
+          // 跳过空行、序号行、时间码行
+          if (!trimmed || /^\d+$/.test(trimmed) || /^\d{2}:/.test(trimmed) || /^\d+\s*\d{2}:/.test(trimmed)) {
+            continue;
+          }
+          // 移除HTML标签
+          const cleanText = trimmed.replace(/<[^>]+>/g, '').trim();
+          if (cleanText) {
+            texts.push(cleanText);
+          }
+        }
+      }
+      
+      return texts.join('\n');
+    }
 
     function loadConfig() {
       try {
@@ -466,9 +578,61 @@
       });
     }
 
-    charLimitInput.addEventListener('input', updateCharLimit);
-    clearBtn.addEventListener('click', clearAll);
-    copyBtn.addEventListener('click', copyResult);
+    // 拖拽事件处理
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.add('active');
+    }
+
+    function handleDragLeave(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!inputWrapper.contains(e.relatedTarget)) {
+        dropZone.classList.remove('active');
+      }
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.remove('active');
+
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        const file = files[0];
+        if (file.name.endsWith('.srt')) {
+          processSRTFile(file);
+        } else {
+          showToast('仅支持 .srt 文件');
+        }
+      }
+    }
+
+    // 处理拖拽的文件
+    function processSRTFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const content = e.target.result;
+        const extractedText = parseSRT(content);
+
+        if (extractedText) {
+          inputText.value = extractedText;
+          inputText.dispatchEvent(new Event('input'));
+          showToast(`已提取 ${extractedText.length} 个字符`);
+        } else {
+          showToast('无法解析SRT文件内容');
+        }
+      };
+      reader.onerror = function() {
+        showToast('读取文件失败');
+      };
+      reader.readAsText(file);
+    }
+
+    inputWrapper.addEventListener('dragover', handleDragOver);
+    inputWrapper.addEventListener('dragleave', handleDragLeave);
+    inputWrapper.addEventListener('drop', handleDrop);
 
     inputText.addEventListener('input', () => {
       const text = inputText.value;
