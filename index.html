@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SRT Formatter - 文本格式化工具</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #f0f2f5;
+      color: #1f2937;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+
+    .author {
+      font-size: 0.8rem;
+      opacity: 0.8;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-controls label {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    .char-limit-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255,255,255,0.2);
+      padding: 6px 14px;
+      border-radius: 20px;
+    }
+
+    .char-limit-wrapper input[type="range"] {
+      width: 120px;
+      height: 4px;
+      -webkit-appearance: none;
+      background: rgba(255,255,255,0.5);
+      border-radius: 2px;
+      outline: none;
+    }
+
+    .char-limit-wrapper input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      background: white;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .char-limit-value {
+      font-weight: 700;
+      min-width: 24px;
+      text-align: center;
+    }
+
+    .main-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      padding: 20px;
+      min-height: 0;
+    }
+
+    @media (max-width: 768px) {
+      .main-content {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel:first-child {
+      margin-right: 10px;
+    }
+
+    .panel:last-child {
+      margin-left: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .panel:first-child,
+      .panel:last-child {
+        margin: 0;
+      }
+      .panel:first-child {
+        margin-bottom: 10px;
+      }
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      background: #fafbfc;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #374151;
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      padding: 16px;
+      border: none;
+      resize: none;
+      font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+      font-size: 0.95rem;
+      line-height: 1.8;
+      outline: none;
+      background: #fefefe;
+    }
+
+    textarea::placeholder {
+      color: #9ca3af;
+    }
+
+    .preview-content {
+      flex: 1;
+      padding: 16px;
+      font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+      font-size: 0.95rem;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      word-break: break-all;
+      overflow-y: auto;
+      background: #fafbfc;
+    }
+
+    .preview-content .line {
+      display: block;
+      padding: 2px 0;
+    }
+
+    .preview-content .line:hover {
+      background: #f0f7ff;
+    }
+
+    .preview-content .line:not(:last-child) {
+      border-bottom: 1px dashed #e5e7eb;
+    }
+
+    .preview-empty {
+      color: #9ca3af;
+      font-style: italic;
+    }
+
+    .action-bar {
+      padding: 12px 20px;
+      background: #fafbfc;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+    }
+
+    .btn-secondary:hover {
+      background: #e5e7eb;
+    }
+
+    .btn-success {
+      background: #10b981;
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #059669;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #1f2937;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SRT Formatter</h1>
+    <div class="header-controls">
+      <label>每行最大字符数</label>
+      <div class="char-limit-wrapper">
+        <input type="range" id="charLimit" min="3" max="15" value="11">
+        <span class="char-limit-value" id="charLimitValue">11</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="main-content">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">原始文本</span>
+      </div>
+      <textarea id="inputText" placeholder="请在此输入需要格式化的文本..."></textarea>
+      <div class="action-bar">
+        <button class="btn btn-secondary" id="clearBtn">清空</button>
+        <button class="btn btn-success" id="copyBtn">复制结果</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">格式化预览</span>
+      </div>
+      <div class="preview-content" id="previewContent">
+        <span class="preview-empty">输入文本后自动格式化</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'srtFormatterConfig';
+
+    const inputText = document.getElementById('inputText');
+    const previewContent = document.getElementById('previewContent');
+    const charLimitInput = document.getElementById('charLimit');
+    const charLimitValue = document.getElementById('charLimitValue');
+    const clearBtn = document.getElementById('clearBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const toast = document.getElementById('toast');
+
+    let state = {
+      charLimit: 11
+    };
+
+    // 只保留汉字、英文字母和数字
+    const KEEP_PATTERN = /[^\u4e00-\u9fff a-zA-Z0-9]/g;
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const config = JSON.parse(saved);
+          state = { ...state, ...config };
+          charLimitInput.value = state.charLimit;
+          charLimitValue.textContent = state.charLimit;
+        }
+      } catch (e) {
+        console.warn('Failed to load config:', e);
+      }
+    }
+
+    function saveConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Failed to save config:', e);
+      }
+    }
+
+    function formatText(text) {
+      if (!text.trim()) return [];
+
+      // 非文字符号替换为换行
+      let withBreaks = text.replace(KEEP_PATTERN, '\n');
+
+      let lines = withBreaks.split('\n');
+
+      // 过滤空行
+      let flatLines = lines.filter(p => p.trim());
+
+      const result = [];
+      for (const line of flatLines) {
+        if (line.length <= state.charLimit) {
+          result.push(line);
+        } else {
+          const chunks = breakLongLine(line, state.charLimit);
+          result.push(...chunks);
+        }
+      }
+
+      return result;
+    }
+
+    function breakLongLine(text, maxLen) {
+      const result = [];
+      let current = '';
+
+      for (let i = 0; i < text.length; i++) {
+        current += text[i];
+
+        if (current.length >= maxLen) {
+          let breakIndex = -1;
+
+          // 优先在空格处断开
+          for (let j = current.length - 1; j >= Math.floor(maxLen * 0.6); j--) {
+            if (current[j] === ' ' || current[j] === '\t') {
+              breakIndex = j;
+              break;
+            }
+          }
+
+          // 如果没有空格，在非汉字处断开
+          if (breakIndex === -1) {
+            for (let j = current.length - 1; j >= 0; j--) {
+              if (!isAsianChar(current[j])) {
+                breakIndex = j;
+                break;
+              }
+            }
+          }
+
+          if (breakIndex > 0) {
+            result.push(current.substring(0, breakIndex).trimEnd());
+            current = current.substring(breakIndex).trimStart();
+          } else {
+            result.push(current);
+            current = '';
+          }
+        }
+      }
+
+      if (current.trim()) {
+        result.push(current.trimEnd());
+      }
+
+      return result.length ? result : [text];
+    }
+
+    function isAsianChar(char) {
+      const code = char.charCodeAt(0);
+      return (code >= 0x4e00 && code <= 0x9fff) ||
+             (code >= 0x3400 && code <= 0x4dbf);
+    }
+
+    function renderPreview(lines) {
+      if (lines.length === 0) {
+        previewContent.innerHTML = '<span class="preview-empty">输入文本后自动格式化</span>';
+        return;
+      }
+
+      previewContent.innerHTML = lines.map(line => {
+        return `<span class="line">${escapeHtml(line)}</span>`;
+      }).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    function updateCharLimit() {
+      state.charLimit = parseInt(charLimitInput.value, 10);
+      charLimitValue.textContent = state.charLimit;
+      processText();
+    }
+
+    function processText() {
+      const text = inputText.value;
+      const lines = formatText(text);
+      renderPreview(lines);
+      saveConfig();
+    }
+
+    function clearAll() {
+      inputText.value = '';
+      previewContent.innerHTML = '<span class="preview-empty">输入文本后自动格式化</span>';
+    }
+
+    function copyResult() {
+      const text = inputText.value;
+      const lines = formatText(text);
+      const result = lines.join('\n');
+
+      navigator.clipboard.writeText(result).then(() => {
+        showToast('已复制到剪贴板');
+      }).catch(() => {
+        showToast('复制失败，请手动复制');
+      });
+    }
+
+    charLimitInput.addEventListener('input', updateCharLimit);
+    clearBtn.addEventListener('click', clearAll);
+    copyBtn.addEventListener('click', copyResult);
+
+    inputText.addEventListener('input', () => {
+      const text = inputText.value;
+      const lines = formatText(text);
+      renderPreview(lines);
+    });
+
+    window.addEventListener('beforeunload', saveConfig);
+
+    loadConfig();
+
+    if (inputText.value) {
+      processText();
+    }
+  </script>
+</body>
+</html>
